@@ -1,0 +1,80 @@
+# Roban Nero 8D（7+1）同步推理配置。
+# 命令行参数仍然可以覆盖这里的任意配置。
+
+# OpenPI 工程根目录。模型服务和控制端都会从这里导入 openpi / openpi_client。
+openpi_root: /home/roban/yzy_ws/openpi
+
+# OpenPI 训练配置名，对应 openpi/src/openpi/training/config.py 中的 TrainConfig.name。
+model_config_name: roban_bowl_nero
+
+# 模型 checkpoint 路径。
+checkpoint_dir: /home/roban/yzy_ws/checkpoints/wortc/20000
+
+# 模型服务端 JAX/XLA 显存预分配比例。
+xla_mem_fraction: 0.85
+
+# 是否让模型服务额外执行数据集 repack transform。真机/控制端已经整理好 observation 时保持 false。
+use_repack_transforms: false
+
+# WebSocket 模型服务地址。控制进程会把观测发送到这里，并接收模型返回的 action chunk。
+host: localhost
+port: 8765
+
+# NERO 7 轴臂 pyAgxArm 配置。同步版固定使用 move_j 纯位控。
+nero_can_channel: can0
+nero_motion_api: move_j
+nero_enable_timeout: 5.0
+nero_speed_percent: 100
+
+# AGX gripper 夹爪配置。模型 action 第 8 维映射为 width(m)，并用 move_gripper_m 控制。
+gripper_enabled: true
+gripper_min_width: 0.0
+gripper_max_width: 0.10
+gripper_force: 2.0
+gripper_command_threshold: 0.001
+
+# 启动后、按 Enter 前自动平滑回到指定 home；运行中按 r 也使用同一套 home。
+auto_home_on_start: true
+home_joint_positions: [-1.2950292, -1.5950526, -1.5766486, 2.1473236, -0.023338636, -0.029063459, 0.59505463]
+home_gripper_width: 0.00090728619
+reset_open_gripper_width: null
+home_duration_sec: 3.0
+home_state_wait_timeout_sec: 5.0
+home_state_wait_interval_sec: 0.05
+
+# 是否直接通过 pyrealsense2 连接 top / wrist 相机作为模型图像观测。
+camera_enabled: true
+top_camera_serial: "939622074698"
+wrist_camera_serial: "049222071989"
+camera_fps: 30
+camera_width: 640
+camera_height: 480
+
+# 首次推理前保存一帧已送入 OpenPI 的观测，便于检查 top/wrist 视角和训练数据是否一致。
+debug_save_first_observation: true
+debug_observation_dir: /home/roban/yzy_ws/infer/roban_8dof/sync/debug_observations
+
+# 发送给 OpenPI policy 的语言指令。
+prompt: "Put the bowls and plates on the table onto the shelf."
+
+# 模型服务没有从请求里拿到 prompt 时使用的默认语言指令。一般和 prompt 保持一致。
+default_prompt: "Put the bowls and plates on the table onto the shelf."
+
+# 控制循环频率，单位 Hz。每隔 1 / fps 秒发送一次动作。
+fps: 30.0
+
+# 同步推理中，执行多少步后重新采集观测并请求下一段 action chunk。
+lookahead: 10
+execute_steps_per_infer: null
+
+# 可选的推理 chunk 数量。null 表示一直运行；配合 dry-run 调试时可以设为 1。
+num_chunks: null
+
+# 是否只打印动作而不发送给真机。真机运行时应设为 false。
+dry_run: false
+
+# 可选的单步 action 限幅，作用于全部 8 个维度。null 表示关闭限幅。
+max_action_delta: null
+
+# 连接机器人后是否等待按 Enter 再开始推理。
+start_prompt: true

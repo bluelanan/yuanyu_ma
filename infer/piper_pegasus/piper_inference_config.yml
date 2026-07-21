@@ -1,0 +1,57 @@
+# Piper(6+1) 异步 action-prefix 推理配置 — Pegasus 适配版(参数基线照抄 Nero 版, 差异见 piper_control_process.py 头注)。
+# 命令行参数可覆盖这里的任意配置。两进程共用本文件。
+
+# ---- 模型服务(openpi env, py3.11+jax) ----
+# OpenPI 工程根(本仓库内)。服务端从这里 import openpi 并读 roban_bowl_xuwei 训练配置。
+openpi_root: /home/pegasus/myy/model/openpi
+model_config_name: roban_bowl_myy
+# 训练产物 = vlapipe 标准工件(policy_type=pi05/framework=openpi, 自带 params+norm_stats+tokenizer+sha)。
+# 拉取(Pegasus): cd /home/pegasus/vla_std/roban_robot/vlapipe && \
+#   python -m vlapipe.resolve --model openpi_pi05 --owner xuwei --date-version 2026070400
+# 版本映射: 2026070400=step10000(2.9ep) / 2026070401=step20000(5.7ep) / 2026070402=step29999(8.6ep); A/B 换版本号即可。
+#checkpoint_dir: /home/pegasus/vla_std/roban_robot/vlapipe/artifacts/xuwei/openpi_pi05/2026070402
+checkpoint_dir: /home/pegasus/myy/model/openpi/checkpoints/roban_bowl_myy/roban_bowl_myy/9999
+# A5000 16G 与 GR00T server(郝继志, ~6.4G)共卡 → 0.55*16G≈8.8G; 独占时可调 0.85。
+xla_mem_fraction: 0.55
+use_repack_transforms: false
+host: localhost
+port: 8765
+
+# ---- 语言指令(与训练数据 tasks.jsonl 逐字一致, 拼写勿"修") ----
+prompt: "pick up a bowel and place it on plate."
+default_prompt: "pick up a bowel and place it on plate."
+
+# ---- 控制循环(基线=他的 Nero 部署: fps20 / 剩12步触发 / 前缀动态) ----
+fps: 20.0
+inference_check_hz: 20.0
+trigger_remaining_steps: 12
+# 前缀上限: 训练 action_prefix_len=10(A5000 0.4s@fps20 → skip≈9 需 ≥9); 实际每次按上轮耗时动态估计, 不超过此值。
+#action_prefix_steps: 10
+#无rtc
+action_prefix_steps: 0
+num_chunks: null
+max_action_delta: null   # 无单步限幅(照他; 如需保守可设 4000)
+
+# ---- 机器人(Pegasus piper, 经 roban_robot/vlapipe SimplePiperRobot) ----
+vlapipe_dir: /home/pegasus/vla_std/roban_robot/vlapipe
+can_name: can0
+# 相机 serial 默认取 simple_robot.DEFAULT_CAM_SERIALS(top=213622075943, wrist=213622078726); 如有变化在此覆盖。
+top_camera_serial: null
+wrist_camera_serial: null
+
+# ---- 归位(数据集 400 集首帧均值≈全零; 夹爪计数制, 硬件[0,99000], 张开≈72000=数据集张开值) ----
+auto_home_on_start: true
+home_joint_positions: [0, 0, 0, 0, 0, 0]
+home_gripper: 0.0
+reset_open_gripper: 72000.0
+gripper_min: 0.0
+gripper_max: 99000.0
+home_duration_sec: 3.0
+home_state_wait_timeout_sec: 5.0
+home_state_wait_interval_sec: 0.05
+
+# ---- 安全/调试 ----
+dry_run: false            # ★首跑保持 true: 核对观测/动作日志合理后再改 false 上臂
+start_prompt: true
+debug_save_first_observation: true
+debug_observation_dir: /home/pegasus/xuwei/piper_pegasus_debug
